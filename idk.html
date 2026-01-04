@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AKAIS PE | 2026-2027</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- React and Babel to run JSX in the browser -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        @keyframes spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes bounce-slow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+        @keyframes zoom-in { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+        .animate-spin-slow { animation: spin-slow 12s linear infinite; }
+        .animate-bounce-slow { animation: bounce-slow 3s ease-in-out infinite; }
+        .animate-shake { animation: shake 0.2s ease-in-out 0s 2; }
+        .animate-zoom-in { animation: zoom-in 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        .animate-fade-in { animation: fade-in 0.5s ease-out; }
+        .clip-path-hex { clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%); }
+        .shadow-3xl { box-shadow: 0 40px 100px -20px rgba(0,0,0,0.8); }
+        body { background-color: #020408; color: white; margin: 0; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useMemo, useEffect } = React;
+
+        const Icon = ({ name, size = 24, className = "" }) => {
+            return <i data-lucide={name} className={className} style={{ width: size, height: size }}></i>;
+        };
+
+        const ADMIN_PASSWORD = "Yghoneim_2026";
+        const POSITIONS = {
+            GK: { label: 'Goalkeeper', color: 'bg-yellow-500', text: 'text-yellow-500', icon: 'shield' },
+            LB: { label: 'Left Back', color: 'bg-emerald-600', text: 'text-emerald-600', icon: 'shield' },
+            RB: { label: 'Right Back', color: 'bg-emerald-600', text: 'text-emerald-600', icon: 'shield' },
+            DEF: { label: 'Defender', color: 'bg-emerald-500', text: 'text-emerald-500', icon: 'shield' },
+            CM: { label: 'Central Midfielder', color: 'bg-blue-500', text: 'text-blue-500', icon: 'zap' },
+            CAM: { label: 'Attacking Midfielder', color: 'bg-indigo-500', text: 'text-indigo-500', icon: 'zap' },
+            LW: { label: 'Left Wing', color: 'bg-cyan-500', text: 'text-cyan-500', icon: 'target' },
+            RW: { label: 'Right Wing', color: 'bg-blue-600', text: 'text-blue-600', icon: 'target' },
+            ST: { label: 'Striker', color: 'bg-red-600', text: 'text-red-600', icon: 'target' },
+        };
+
+        const App = () => {
+            const [view, setView] = useState('landing');
+            const [role, setRole] = useState(null);
+            const [passwordInput, setPasswordInput] = useState("");
+            const [loginError, setLoginError] = useState(false);
+            
+            const [players, setPlayers] = useState(() => {
+                const savedPlayers = localStorage.getItem('akais_players');
+                return savedPlayers ? JSON.parse(savedPlayers) : [];
+            });
+
+            const [isAddingPlayer, setIsAddingPlayer] = useState(false);
+            const [editingPlayerId, setEditingPlayerId] = useState(null);
+            
+            const [predictionWinner, setPredictionWinner] = useState(() => {
+                const savedPred = localStorage.getItem('akais_prediction');
+                return savedPred ? JSON.parse(savedPred) : null;
+            });
+
+            const [isTransitioning, setIsTransitioning] = useState(false);
+            const [formData, setFormData] = useState({ name: '', position: 'ST', goals: 0, assists: 0, cleanSheets: 0 });
+
+            useEffect(() => {
+                localStorage.setItem('akais_players', JSON.stringify(players));
+                if (window.lucide) lucide.createIcons();
+            }, [players, view, isAddingPlayer, editingPlayerId]);
+
+            useEffect(() => {
+                localStorage.setItem('akais_prediction', JSON.stringify(predictionWinner));
+            }, [predictionWinner]);
+
+            const navigateTo = (newView) => {
+                setIsTransitioning(true);
+                setTimeout(() => {
+                    setView(newView);
+                    setIsTransitioning(false);
+                }, 400);
+            };
+
+            const sortedPlayers = useMemo(() => {
+                return [...players].sort((a, b) => {
+                    const scoreA = (parseInt(a.goals) || 0) * 2 + (parseInt(a.assists) || 0) + (parseInt(a.cleanSheets) || 0);
+                    const scoreB = (parseInt(b.goals) || 0) * 2 + (parseInt(b.assists) || 0) + (parseInt(b.cleanSheets) || 0);
+                    return scoreB - scoreA;
+                });
+            }, [players]);
+
+            const topThree = sortedPlayers.slice(0, 3);
+
+            const handleCreatePlayer = () => {
+                const newPlayer = {
+                    ...formData,
+                    id: Date.now().toString(),
+                    goals: parseInt(formData.goals) || 0,
+                    assists: parseInt(formData.assists) || 0,
+                    cleanSheets: parseInt(formData.cleanSheets) || 0
+                };
+                setPlayers([...players, newPlayer]);
+                setIsAddingPlayer(false);
+                resetForm();
+            };
+
+            const handleUpdatePlayer = () => {
+                setPlayers(players.map(p => p.id === editingPlayerId ? { 
+                    ...formData, 
+                    id: p.id,
+                    goals: parseInt(formData.goals) || 0,
+                    assists: parseInt(formData.assists) || 0,
+                    cleanSheets: parseInt(formData.cleanSheets) || 0
+                } : p));
+                setEditingPlayerId(null);
+                resetForm();
+            };
+
+            const resetForm = () => {
+                setFormData({ name: '', position: 'ST', goals: 0, assists: 0, cleanSheets: 0 });
+            };
+
+            const startEdit = (player) => {
+                setFormData(player);
+                setEditingPlayerId(player.id);
+            };
+
+            const loginCreator = () => {
+                if (passwordInput === ADMIN_PASSWORD) {
+                    setRole('creator');
+                    navigateTo('dashboard');
+                    setLoginError(false);
+                } else {
+                    setLoginError(true);
+                    setTimeout(() => setLoginError(false), 2000);
+                }
+            };
+
+            const FootballLogo = () => (
+                <div className="flex flex-col items-center justify-center mb-8 relative z-10">
+                    <div className="relative w-36 h-36 mb-6 group">
+                        <div className="absolute inset-0 bg-red-600 rounded-full blur-[40px] opacity-30 group-hover:opacity-60 transition-opacity animate-pulse"></div>
+                        <div className="absolute -inset-2 bg-gradient-to-tr from-red-600 via-transparent to-blue-600 rounded-full opacity-20 animate-spin-slow"></div>
+                        <div className="absolute inset-0 bg-gradient-to-b from-white to-gray-300 rounded-full shadow-[0_15px_50px_rgba(0,0,0,0.6)] flex items-center justify-center border-4 border-slate-900 overflow-hidden z-10">
+                            <div className="w-full h-full relative">
+                                <div className="absolute top-4 left-1/2 -translate-x-1/2 w-12 h-12 bg-slate-900 clip-path-hex rotate-12"></div>
+                                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 w-12 h-12 bg-slate-900 clip-path-hex -rotate-12"></div>
+                                <div className="absolute top-1/2 left-2 -translate-y-1/2 w-12 h-12 bg-slate-900 clip-path-hex rotate-45"></div>
+                                <div className="absolute top-1/2 right-2 -translate-y-1/2 w-12 h-12 bg-slate-900 clip-path-hex -rotate-45"></div>
+                                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-14 h-14 border-2 border-slate-900/10 rounded-full"></div>
+                            </div>
+                        </div>
+                        <div className="absolute -top-8 left-1/2 -translate-x-1/2 text-yellow-500 animate-bounce-slow z-20">
+                            <Icon name="crown" size={48} />
+                        </div>
+                    </div>
+                    <div className="text-center space-y-1 relative">
+                        <h1 className="text-6xl font-black text-white tracking-tighter italic uppercase drop-shadow-2xl">
+                            AKAIS <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-orange-500 to-red-600">PE</span>
+                        </h1>
+                        <div className="flex items-center justify-center gap-3">
+                            <div className="h-[2px] w-12 bg-gradient-to-r from-transparent to-red-600"></div>
+                            <p className="text-white font-black tracking-[0.4em] text-sm">2026-2027</p>
+                            <div className="h-[2px] w-12 bg-gradient-to-l from-transparent to-red-600"></div>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const Podium = () => (
+                <div className="flex items-end justify-center h-64 mb-16 gap-2 sm:gap-4 px-4 mt-8">
+                    <div className="flex flex-col items-center flex-1 max-w-[120px]">
+                        {topThree[1] && (
+                            <div className="text-center mb-2 animate-fade-in">
+                                <p className="font-bold text-white text-sm truncate w-24">{topThree[1].name}</p>
+                                <p className={`text-xs font-bold ${POSITIONS[topThree[1].position].text}`}>{topThree[1].position}</p>
+                            </div>
+                        )}
+                        <div className="w-full h-28 bg-blue-600 rounded-t-xl shadow-lg border-t-4 border-blue-400 flex items-center justify-center relative">
+                            <span className="text-4xl font-black text-blue-900/40">2</span>
+                        </div>
+                    </div>
+                    <div className="flex flex-col items-center flex-1 max-w-[140px]">
+                        {topThree[0] && (
+                            <div className="text-center mb-2 animate-bounce-slow">
+                                <Icon name="trophy" size={32} className="text-yellow-400 mx-auto mb-1" />
+                                <p className="font-black text-white text-base truncate w-32 uppercase tracking-tighter">{topThree[0].name}</p>
+                                <p className={`text-xs font-bold ${POSITIONS[topThree[0].position].text}`}>{topThree[0].position}</p>
+                            </div>
+                        )}
+                        <div className="w-full h-40 bg-green-600 rounded-t-xl shadow-2xl border-t-4 border-green-400 flex items-center justify-center relative">
+                            <div className="absolute inset-0 bg-white/10 animate-pulse rounded-t-xl"></div>
+                            <span className="text-6xl font-black text-green-900/40">1</span>
+                        </div>
+                    </div>
+                    <div className="flex flex-col items-center flex-1 max-w-[120px]">
+                        {topThree[2] && (
+                            <div className="text-center mb-2 animate-fade-in">
+                                <p className="font-bold text-white text-sm truncate w-24">{topThree[2].name}</p>
+                                <p className={`text-xs font-bold ${POSITIONS[topThree[2].position].text}`}>{topThree[2].position}</p>
+                            </div>
+                        )}
+                        <div className="w-full h-20 bg-red-600 rounded-t-xl shadow-md border-t-4 border-red-400 flex items-center justify-center relative">
+                            <span className="text-3xl font-black text-red-900/40">3</span>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            if (view === 'landing') {
+                return (
+                    <div className={`min-h-screen bg-[#020408] flex flex-col items-center justify-center p-6 relative overflow-hidden transition-all duration-500 ${isTransitioning ? 'opacity-0 scale-95' : 'opacity-100 scale-100'}`}>
+                        <div className="absolute inset-0 opacity-20" style={{ backgroundImage: `linear-gradient(#1e293b 1px, transparent 1px), linear-gradient(90deg, #1e293b 1px, transparent 1px)`, backgroundSize: '40px 40px' }}></div>
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#020408] via-transparent to-[#020408]"></div>
+                        <div className="relative z-10 w-full max-w-xl flex flex-col items-center">
+                            <FootballLogo />
+                            <div className="w-full mt-6 p-[2px] bg-gradient-to-b from-white/20 via-transparent to-red-600/20 rounded-[34px]">
+                                <div className="bg-slate-900/95 backdrop-blur-3xl rounded-[32px] p-8 sm:p-10 border border-white/5 flex flex-col gap-6">
+                                    <button 
+                                        onClick={() => { setRole('viewer'); navigateTo('dashboard'); }}
+                                        className="w-full bg-white text-black font-black py-6 rounded-2xl flex items-center justify-center gap-4 hover:bg-red-600 hover:text-white transition-all duration-300 transform active:scale-95 shadow-xl group"
+                                    >
+                                        <Icon name="users" className="group-hover:rotate-12 transition-transform" /> 
+                                        <span className="text-xl tracking-tight">ACCESS SQUAD STATS</span>
+                                    </button>
+                                    <div className="relative flex items-center py-2">
+                                        <div className="flex-grow border-t border-slate-800/50"></div>
+                                        <span className="flex-shrink mx-4 text-slate-600 font-black text-[10px] tracking-[0.5em] uppercase">Security Portal</span>
+                                        <div className="flex-grow border-t border-slate-800/50"></div>
+                                    </div>
+                                    <div className="space-y-4">
+                                        <div className="relative">
+                                            <input 
+                                                type="password"
+                                                placeholder="ENTER CREATOR ACCESS KEY"
+                                                value={passwordInput}
+                                                onChange={(e) => setPasswordInput(e.target.value)}
+                                                onKeyDown={(e) => e.key === 'Enter' && loginCreator()}
+                                                className={`w-full bg-black/40 border-2 ${loginError ? 'border-red-600 animate-shake' : 'border-slate-800/50'} text-white font-bold py-5 px-6 rounded-2xl focus:outline-none focus:border-red-600 transition-all text-center tracking-[0.2em] text-sm placeholder:text-slate-700`}
+                                            />
+                                        </div>
+                                        <button 
+                                            type="button"
+                                            onClick={loginCreator}
+                                            disabled={!passwordInput}
+                                            className={`w-full py-5 rounded-2xl font-black flex items-center justify-center gap-3 transition-all duration-300 border-2 tracking-widest uppercase text-xs active:scale-95 shadow-lg
+                                              ${passwordInput 
+                                                ? 'bg-slate-800 border-slate-700 text-white hover:bg-red-600 hover:border-red-500 cursor-pointer' 
+                                                : 'bg-slate-900 border-slate-800/50 text-slate-700 cursor-not-allowed'}`}
+                                        >
+                                            <Icon name="shield" className={passwordInput ? 'animate-pulse' : ''} size={16} />
+                                            Initialize Creator Mode
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (view === 'prediction') {
+                return (
+                    <div className={`min-h-screen bg-slate-950 p-6 flex flex-col items-center justify-center relative transition-all duration-500 ${isTransitioning ? 'opacity-0 translate-y-10' : 'opacity-100 translate-y-0'}`}>
+                        {!predictionWinner ? (
+                            <div className="text-center w-full max-w-4xl animate-fade-in">
+                                <button onClick={() => navigateTo('dashboard')} className="mb-12 text-slate-400 flex items-center gap-2 hover:text-white transition-all font-black bg-slate-900/50 px-4 py-2 rounded-xl border border-slate-800 active:scale-95 mx-auto">
+                                    <Icon name="chevron-left" size={20} /> BACK TO HUB
+                                </button>
+                                <h2 className="text-5xl font-black text-white mb-4 italic tracking-tighter uppercase">Golden Boot Hunt</h2>
+                                <p className="text-slate-500 font-bold tracking-[0.3em] text-[10px] uppercase mb-10">Select your elite performer for the 2026/27 season</p>
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                    {players.map(p => (
+                                        <button key={p.id} onClick={() => setPredictionWinner(p)} className="p-6 rounded-2xl border-2 border-slate-800 bg-slate-900/30 hover:border-red-600 transition-all transform hover:scale-105 active:scale-95 group text-left relative overflow-hidden">
+                                            <div className={`w-8 h-1 rounded-full mb-3 ${POSITIONS[p.position].color}`}></div>
+                                            <p className="text-white font-black text-sm uppercase truncate mb-1">{p.name}</p>
+                                            <p className="text-[10px] font-black text-slate-600 uppercase tracking-widest">{p.position}</p>
+                                        </button>
+                                    ))}
+                                    {players.length === 0 && <p className="col-span-full text-slate-700 font-black italic uppercase tracking-widest">NO PLAYERS SIGNED YET</p>}
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="text-center animate-zoom-in flex flex-col items-center">
+                                <div className="mb-12">
+                                    <h2 className="text-red-600 font-black tracking-[0.5em] text-sm mb-2 animate-pulse">CONFIRMED SELECTION</h2>
+                                    <h3 className="text-5xl md:text-7xl font-black text-white italic uppercase tracking-tighter drop-shadow-2xl">YOU PICKED THIS PLAYER</h3>
+                                </div>
+                                <div className="relative mb-10 group">
+                                    <div className="absolute inset-0 bg-yellow-500/20 blur-[60px] rounded-full animate-pulse"></div>
+                                    <Icon name="trophy" size={200} className="text-yellow-500 mx-auto drop-shadow-[0_0_30px_rgba(234,179,8,0.5)] relative z-10" />
+                                    <div className="absolute -top-4 -right-4 bg-white text-black p-3 rounded-full shadow-2xl animate-bounce-slow z-20">
+                                        <Icon name="star" />
+                                    </div>
+                                </div>
+                                <div className="space-y-4">
+                                    <h4 className="text-6xl font-black text-white italic uppercase tracking-tighter">{predictionWinner.name}</h4>
+                                    <div className={`inline-flex items-center gap-2 px-6 py-2 rounded-full font-black text-white text-xs ${POSITIONS[predictionWinner.position].color} shadow-lg uppercase tracking-widest`}>
+                                        <Icon name="shield" size={14} /> {POSITIONS[predictionWinner.position].label}
+                                    </div>
+                                </div>
+                                <div className="mt-20 flex flex-col sm:flex-row gap-4 w-full max-w-md">
+                                    <button onClick={() => setPredictionWinner(null)} className="flex-1 bg-slate-800 border border-slate-700 py-5 rounded-2xl font-black text-white hover:bg-slate-700 transition-all active:scale-95 flex items-center justify-center gap-2 uppercase text-xs tracking-widest">
+                                        <Icon name="refresh-ccw" size={16} /> Change Prediction
+                                    </button>
+                                    <button onClick={() => navigateTo('dashboard')} className="flex-1 bg-red-600 py-5 rounded-2xl font-black text-white hover:bg-red-500 transition-all active:scale-95 shadow-xl flex items-center justify-center gap-2 uppercase text-xs tracking-widest">
+                                        <Icon name="arrow-left" size={16} /> Back to Hub
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                );
+            }
+
+            return (
+                <div className={`min-h-screen bg-[#07090c] text-slate-100 font-sans pb-20 transition-all duration-500 ${isTransitioning ? 'opacity-0' : 'opacity-100'}`}>
+                    <nav className="sticky top-0 z-40 bg-[#07090c]/90 backdrop-blur-2xl border-b border-white/5 p-4">
+                        <div className="max-w-6xl mx-auto flex items-center justify-between">
+                            <div className="flex items-center gap-4">
+                                <button onClick={() => navigateTo('landing')} className="p-2 hover:bg-white/5 rounded-xl transition-colors text-slate-400 active:scale-90">
+                                    <Icon name="chevron-left" size={24} />
+                                </button>
+                                <div className="flex flex-col">
+                                    <span className="font-black tracking-tight text-lg">10BB HUB</span>
+                                    <span className="text-[10px] font-black text-red-600 tracking-widest uppercase">Live Statistics</span>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-3">
+                                <button onClick={() => navigateTo('prediction')} className="flex items-center gap-2 bg-slate-900 border border-slate-800 px-4 py-2 rounded-xl font-black text-xs transition-all hover:border-yellow-500/50 active:scale-95 uppercase">
+                                    <Icon name="target" size={16} className="text-yellow-500" /> Predict
+                                </button>
+                                {role === 'creator' && (
+                                    <button onClick={() => { setIsAddingPlayer(true); resetForm(); }} className="flex items-center gap-2 bg-red-600 px-4 py-2 rounded-xl font-black text-xs hover:bg-red-500 transition-all active:scale-95 uppercase">
+                                        <Icon name="plus" size={16} /> Add Player
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    </nav>
+
+                    <main className="max-w-6xl mx-auto p-4 sm:p-8 animate-fade-in">
+                        <section className="mb-12 relative overflow-hidden rounded-[40px] bg-[#0c1016] border border-white/5 p-10 shadow-3xl text-center">
+                            <div className="mb-8">
+                                <h2 className="text-3xl font-black italic tracking-tighter flex items-center justify-center gap-3 uppercase">
+                                    <Icon name="medal" className="text-yellow-500" size={32} /> Squad Leaders
+                                </h2>
+                            </div>
+                            {players.length > 0 ? <Podium /> : <p className="text-slate-700 italic font-black py-20 uppercase tracking-[0.5em]">Awaiting Season Kickoff</p>}
+                        </section>
+
+                        <div className="bg-[#0c1016] rounded-[40px] border border-white/5 p-6 sm:p-10 shadow-2xl">
+                            <h3 className="text-2xl font-black mb-8 italic uppercase tracking-tight flex items-center gap-3">
+                                <Icon name="users" className="text-red-600" size={28} /> Roster Stats
+                            </h3>
+                            <div className="overflow-x-auto">
+                                <table className="w-full border-separate border-spacing-y-4">
+                                    <thead>
+                                        <tr className="text-slate-600 text-[11px] font-black uppercase tracking-[0.2em] text-left px-6">
+                                            <th className="px-6">Player</th>
+                                            <th className="px-6">Pos</th>
+                                            <th className="px-6">G</th>
+                                            <th className="px-6">A</th>
+                                            <th className="px-6">CS</th>
+                                            {role === 'creator' && <th className="px-6 text-right">Actions</th>}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {sortedPlayers.map((player, idx) => (
+                                            <tr key={player.id} className="bg-slate-900/20 hover:bg-slate-900/40 transition-all rounded-2xl group">
+                                                <td className="px-6 py-5 rounded-l-2xl border-y border-l border-white/5">
+                                                    <div className="flex items-center gap-4">
+                                                        <span className={`font-black w-6 text-sm ${idx < 3 ? 'text-yellow-500' : 'text-slate-600'}`}>#{idx + 1}</span>
+                                                        <span className="font-black text-white uppercase tracking-tight">{player.name}</span>
+                                                    </div>
+                                                </td>
+                                                <td className="px-6 py-5 border-y border-white/5">
+                                                    <span className={`px-3 py-1 rounded-lg text-[10px] font-black text-white ${POSITIONS[player.position].color}`}>
+                                                        {player.position}
+                                                    </span>
+                                                </td>
+                                                <td className="px-6 py-5 border-y border-white/5 font-black text-lg">{player.goals}</td>
+                                                <td className="px-6 py-5 border-y border-white/5 font-black text-lg text-slate-400">{player.assists}</td>
+                                                <td className="px-6 py-5 border-y border-white/5 font-black text-lg text-cyan-400">{player.position === 'GK' ? player.cleanSheets : '-'}</td>
+                                                {role === 'creator' && (
+                                                    <td className="px-6 py-5 text-right rounded-r-2xl border-y border-r border-white/5">
+                                                        <div className="flex items-center justify-end gap-2">
+                                                            <button onClick={() => startEdit(player)} className="p-2 bg-slate-800 hover:bg-blue-600 rounded-lg transition-colors active:scale-90"><Icon name="edit-2" size={14} /></button>
+                                                            <button onClick={() => setPlayers(players.filter(p => p.id !== player.id))} className="p-2 bg-slate-800 hover:bg-red-600 rounded-lg transition-colors active:scale-90"><Icon name="trash-2" size={14} /></button>
+                                                        </div>
+                                                    </td>
+                                                )}
+                                            </tr>
+                                        ))}
+                                        {players.length === 0 && (
+                                            <tr>
+                                                <td colSpan={role === 'creator' ? 6 : 5} className="py-20 text-center text-slate-700 font-black italic uppercase tracking-widest opacity-50">
+                                                    No players registered in the hub.
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </main>
+
+                    {/* Modal Add/Edit */}
+                    {(isAddingPlayer || editingPlayerId) && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fade-in">
+                            <div className="bg-slate-900 border border-white/10 w-full max-w-lg rounded-[32px] overflow-hidden animate-zoom-in shadow-[0_0_100px_rgba(255,0,0,0.1)]">
+                                <div className="p-6 border-b border-white/5 flex items-center justify-between bg-slate-950/50">
+                                    <h3 className="font-black uppercase tracking-widest text-sm flex items-center gap-3">
+                                        <Icon name="plus" size={16} className="text-red-600" /> {editingPlayerId ? 'Modify Athlete' : 'Recruit Athlete'}
+                                    </h3>
+                                    <button onClick={() => { setIsAddingPlayer(false); setEditingPlayerId(null); }} className="p-2 hover:bg-white/5 rounded-full"><Icon name="x" /></button>
+                                </div>
+                                <div className="p-8 space-y-6">
+                                    <div>
+                                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2 px-1">Identity</label>
+                                        <input 
+                                            type="text" 
+                                            value={formData.name}
+                                            onChange={(e) => setFormData({...formData, name: e.target.value})}
+                                            className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 font-bold text-white focus:outline-none focus:border-red-600 transition-colors uppercase"
+                                            placeholder="Enter Full Name"
+                                        />
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2 px-1">Role</label>
+                                            <select 
+                                                value={formData.position}
+                                                onChange={(e) => setFormData({...formData, position: e.target.value})}
+                                                className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 font-bold text-white focus:outline-none focus:border-red-600 transition-colors"
+                                            >
+                                                {Object.entries(POSITIONS).map(([key, pos]) => (
+                                                    <option key={key} value={key} className="bg-slate-900">{pos.label}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2 px-1">Goals</label>
+                                            <input 
+                                                type="number" 
+                                                value={formData.goals}
+                                                onChange={(e) => setFormData({...formData, goals: e.target.value})}
+                                                className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 font-bold text-white focus:outline-none focus:border-red-600 transition-colors"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2 px-1">Assists</label>
+                                            <input 
+                                                type="number" 
+                                                value={formData.assists}
+                                                onChange={(e) => setFormData({...formData, assists: e.target.value})}
+                                                className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 font-bold text-white focus:outline-none focus:border-red-600 transition-colors"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2 px-1">Clean Sheets</label>
+                                            <input 
+                                                type="number" 
+                                                value={formData.cleanSheets}
+                                                onChange={(e) => setFormData({...formData, cleanSheets: e.target.value})}
+                                                className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 font-bold text-white focus:outline-none focus:border-red-600 transition-colors"
+                                            />
+                                        </div>
+                                    </div>
+                                    <button 
+                                        onClick={editingPlayerId ? handleUpdatePlayer : handleCreatePlayer}
+                                        className="w-full bg-white text-black font-black py-4 rounded-xl hover:bg-red-600 hover:text-white transition-all transform active:scale-95 uppercase tracking-widest text-sm"
+                                    >
+                                        {editingPlayerId ? 'Save Configuration' : 'Confirm Signing'}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
